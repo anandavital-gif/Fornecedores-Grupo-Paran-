@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fornecedores – Grupo Paraná</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+  :root {
+    --green:#1A3A6B; --green-mid:#1E4D8C; --green-light:#E8EEF8;
+    --amber:#B87514; --amber-light:#FDF3DC;
+    --red:#C0392B; --red-light:#FDECEA;
+    --blue:#1A4A8A; --blue-light:#E8F0FB;
+    --neutral:#F5F4F0; --border:#E0DED6;
+    --text:#1A1A18; --text-2:#5A5850; --text-3:#9A9890;
+    --white:#FFFFFF; --shadow:0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.05);
+  }
+  body { font-family:'DM Sans',sans-serif; background:var(--neutral); color:var(--text); min-height:100vh; }
+
+  /* HEADER */
+  .header {
+    background:#1A3A6B; padding:2rem 2.5rem 1.8rem;
+    display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+  }
+  .header-eyebrow { font-size:11px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:rgba(255,255,255,.5); margin-bottom:.4rem; }
+  .header-title { font-family:'DM Serif Display',serif; font-size:2rem; color:#fff; line-height:1.1; }
+  .header-title em { font-style:italic; color:#90B8E8; }
+  .header-meta { font-size:12px; color:rgba(255,255,255,.45); margin-top:.5rem; }
+  .header-right { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .status-badge { font-size:11px; font-weight:500; padding:4px 12px; border-radius:20px; display:flex; align-items:center; gap:5px; }
+  .status-live  { background:rgba(168,216,190,.2); color:#90B8E8; border:1px solid rgba(168,216,190,.3); }
+  .status-error { background:rgba(255,100,80,.15); color:#FF9080; border:1px solid rgba(255,100,80,.25); }
+  .status-dot   { width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .last-update  { font-size:11px; color:rgba(255,255,255,.35); }
+
+  /* SETUP BANNER */
+  .setup-banner {
+    background:#FFF8E1; border:1px solid #F9A825; border-radius:12px;
+    padding:1.4rem 1.6rem; margin-bottom:1.5rem; display:none;
+  }
+  .setup-banner h3 { font-size:14px; font-weight:600; color:#4E342E; margin-bottom:.75rem; }
+  .setup-step {
+    display:flex; gap:12px; align-items:flex-start;
+    padding:10px 0; border-bottom:1px dashed #FFCC80;
+  }
+  .setup-step:last-child { border-bottom:none; }
+  .step-num {
+    width:24px; height:24px; border-radius:50%; background:var(--amber);
+    color:#fff; font-size:12px; font-weight:700; display:flex;
+    align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;
+  }
+  .step-body { font-size:12px; color:#5D4037; line-height:1.6; }
+  .step-body strong { font-weight:600; color:#4E342E; }
+  .step-body code {
+    display:block; background:#FFF3E0; border:1px solid #FFCC80;
+    border-radius:6px; padding:.4rem .7rem; margin-top:.4rem;
+    font-size:11px; word-break:break-all; font-family:monospace; color:#4E342E;
+  }
+
+  /* LOADING */
+  .loading { text-align:center; padding:4rem 2rem; color:var(--text-3); font-size:13px; display:none; }
+  .spinner { width:32px; height:32px; border:3px solid var(--border); border-top-color:#1A3A6B; border-radius:50%; animation:spin .7s linear infinite; margin:0 auto 1rem; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* LAYOUT */
+  .container { max-width:1100px; margin:0 auto; padding:2rem 1.5rem 3rem; }
+
+  /* KPI */
+  .kpi-strip { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:1.75rem; }
+  @media(max-width:860px){ .kpi-strip { grid-template-columns:repeat(3,1fr); } }
+  @media(max-width:520px){ .kpi-strip { grid-template-columns:repeat(2,1fr); } }
+  .kpi { background:var(--white); border:1px solid var(--border); border-radius:12px; padding:1.1rem 1.25rem; box-shadow:var(--shadow); position:relative; overflow:hidden; animation:fadeUp .4s ease both; }
+  .kpi::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--accent,#1A3A6B); border-radius:12px 12px 0 0; }
+  .kpi-label { font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--text-3); margin-bottom:.45rem; }
+  .kpi-value { font-family:'DM Serif Display',serif; font-size:2rem; color:var(--text); line-height:1; }
+  .kpi-sub   { font-size:11px; color:var(--text-3); margin-top:.35rem; }
+
+  /* GRIDS */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-bottom:1.25rem; }
+  .grid-3 { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:1.25rem; margin-bottom:1.25rem; }
+  @media(max-width:860px){ .grid-3 { grid-template-columns:1fr 1fr; } }
+  @media(max-width:700px){ .grid-2,.grid-3 { grid-template-columns:1fr; } }
+
+  /* CARD */
+  .card { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:1.4rem 1.5rem; box-shadow:var(--shadow); animation:fadeUp .4s ease both; }
+  .card-title { font-size:10px; font-weight:600; letter-spacing:.11em; text-transform:uppercase; color:var(--text-3); margin-bottom:1.1rem; display:flex; align-items:center; gap:6px; }
+  .card-title::before { content:''; display:inline-block; width:3px; height:14px; border-radius:2px; background:var(--accent,#1A3A6B); flex-shrink:0; }
+
+  /* BARS */
+  .bar-row   { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .bar-label { width:108px; font-size:12px; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; }
+  .bar-track { flex:1; background:var(--neutral); border-radius:4px; height:13px; overflow:hidden; }
+  .bar-fill  { height:13px; border-radius:4px; transition:width .8s cubic-bezier(.4,0,.2,1); }
+  .bar-count { width:30px; text-align:right; font-size:12px; font-weight:600; color:var(--text); flex-shrink:0; }
+
+  /* DONUT */
+  .chart-wrap { position:relative; width:100%; height:200px; }
+  .legend      { display:flex; flex-wrap:wrap; gap:10px 16px; margin-top:12px; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text-2); }
+  .legend-dot  { width:9px; height:9px; border-radius:2px; flex-shrink:0; }
+
+  /* ALERTS */
+  .alert-list { display:flex; flex-direction:column; gap:8px; }
+  .alert { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.5; }
+  .alert-icon  { font-size:15px; flex-shrink:0; margin-top:1px; }
+  .alert-red   { background:var(--red-light);   color:var(--red);   border-left:3px solid var(--red); }
+  .alert-amber { background:var(--amber-light); color:#7A4A0A;      border-left:3px solid var(--amber); }
+  .alert-blue  { background:var(--blue-light);  color:var(--blue);  border-left:3px solid var(--blue); }
+  .alert-green { background:#E8EEF8; color:#1A3A6B; border-left:3px solid #1A3A6B; }
+  .alert strong { font-weight:600; }
+
+  /* TABLE */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  thead th { text-align:left; padding:7px 10px; font-size:10px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); background:var(--neutral); border-bottom:1px solid var(--border); }
+  tbody td  { padding:8px 10px; border-bottom:1px solid var(--border); color:var(--text-2); vertical-align:middle; }
+  tbody tr:last-child td { border-bottom:none; }
+  tbody tr:hover td { background:var(--neutral); }
+  .badge       { display:inline-block; font-size:10px; font-weight:600; padding:2px 7px; border-radius:20px; white-space:nowrap; }
+  .badge-ok    { background:#E8EEF8; color:#1A3A6B; }
+  .badge-pos   { background:#E8EEF8; color:#1A3A6B; }
+  .badge-irr   { background:var(--red-light);   color:var(--red); }
+  .badge-blank { background:var(--neutral); color:var(--text-3); border:1px solid var(--border); }
+  .badge-sim   { background:var(--amber-light); color:var(--amber); }
+
+  /* SEARCH */
+  .search-bar { display:flex; gap:8px; margin-bottom:1rem; flex-wrap:wrap; }
+  .search-bar input {
+    flex:1; min-width:200px; padding:7px 12px; font-size:12px;
+    border:1px solid var(--border); border-radius:8px; background:var(--white);
+    color:var(--text); outline:none; font-family:'DM Sans',sans-serif;
+  }
+  .search-bar input:focus { border-color:#1A3A6B; box-shadow:0 0 0 3px #E8EEF8; }
+  .search-bar select {
+    padding:7px 10px; font-size:12px; border:1px solid var(--border);
+    border-radius:8px; background:var(--white); color:var(--text);
+    outline:none; font-family:'DM Sans',sans-serif; cursor:pointer;
+  }
+
+  /* BTN */
+  .btn { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; padding:6px 14px; border-radius:8px; cursor:pointer; border:1px solid; transition:background .15s; font-family:'DM Sans',sans-serif; }
+  .btn-green { color:#1A3A6B; background:#E8EEF8; border-color:#90B8E8; }
+  .btn-green:hover { background:#D6E4F5; }
+
+  /* FOOTER */
+  .footer { text-align:center; font-size:11px; color:var(--text-3); margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); }
+
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .kpi:nth-child(1){ animation-delay:.05s } .kpi:nth-child(2){ animation-delay:.10s }
+  .kpi:nth-child(3){ animation-delay:.15s } .kpi:nth-child(4){ animation-delay:.20s }
+  .kpi:nth-child(5){ animation-delay:.25s }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div>
+    <div class="header-eyebrow">Grupo Paraná · Contabilidade</div>
+    <h1 class="header-title">Cadastro de <em>Fornecedores</em></h1>
+    <div class="header-meta">Levantamento – Comitê Operacional da Reforma Tributária &nbsp;·&nbsp; Planilha privada via Apps Script</div>
+  </div>
+  <div class="header-right">
+    <div id="statusBadge" class="status-badge status-live">
+      <div class="status-dot"></div>
+      <span id="statusText">Conectando...</span>
+    </div>
+    <div class="last-update" id="lastUpdate"></div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- BANNER DE CONFIGURAÇÃO -->
+  <div class="setup-banner" id="setupBanner">
+    <h3>⚙️ Configure a conexão automática — 3 passos (feito uma única vez)</h3>
+
+    <div class="setup-step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Abra o editor de script da planilha</strong><br>
+        Na planilha do Google Sheets → menu <strong>Extensões → Apps Script</strong>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Cole o código abaixo, substitua tudo que estiver no editor e salve (Ctrl+S)</strong>
+        <code id="scriptCode"></code>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Implante como aplicativo da Web</strong><br>
+        Clique em <strong>Implantar → Nova implantação → Aplicativo da Web</strong><br>
+        &bull; Executar como: <strong>Eu (sua conta)</strong><br>
+        &bull; Quem tem acesso: <strong>Qualquer pessoa</strong> (ou "Qualquer pessoa na organização" se preferir restringir)<br><br>
+        Copie a URL gerada (parece com <code>https://script.google.com/macros/s/XXXXX/exec</code>) e cole abaixo:
+        <br><br>
+        <input id="scriptUrlInput" type="text" placeholder="Cole aqui a URL do Apps Script e pressione Enter"
+          style="width:100%;padding:8px 12px;border:1px solid #FFCC80;border-radius:8px;font-size:12px;background:#FFFDE7;font-family:monospace;"
+          onkeydown="if(event.key==='Enter') saveScriptUrl()">
+        <button onclick="saveScriptUrl()" class="btn btn-green" style="margin-top:8px;">Salvar e conectar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    Buscando dados da planilha...
+  </div>
+
+  <!-- PAINEL -->
+  <div id="dashboard" style="display:none;">
+
+    <div class="kpi-strip">
+      <div class="kpi" style="--accent:#1A3A6B">
+        <div class="kpi-label">Total fornecedores</div>
+        <div class="kpi-value" id="kpiTotal">–</div>
+        <div class="kpi-sub">Registros na planilha</div>
+      </div>
+      <div class="kpi" style="--accent:#1E4D8C">
+        <div class="kpi-label">CND Federal ok</div>
+        <div class="kpi-value" id="kpiFedOk">–</div>
+        <div class="kpi-sub" id="kpiFedSub">–</div>
+      </div>
+      <div class="kpi" style="--accent:#1A4A8A">
+        <div class="kpi-label">CND Estadual ok</div>
+        <div class="kpi-value" id="kpiEstOk">–</div>
+        <div class="kpi-sub" id="kpiEstSub">–</div>
+      </div>
+      <div class="kpi" style="--accent:#C0392B">
+        <div class="kpi-label">Com pendência</div>
+        <div class="kpi-value" id="kpiIrr">–</div>
+        <div class="kpi-sub">Fed. ou Est. irregular</div>
+      </div>
+      <div class="kpi" style="--accent:#B87514">
+        <div class="kpi-label">Simples Nacional</div>
+        <div class="kpi-value" id="kpiSimples">–</div>
+        <div class="kpi-sub" id="kpiSimplesSub">–</div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card" style="--accent:#1A4A8A">
+        <div class="card-title">Fornecedores por UF</div>
+        <div id="ufBars"></div>
+      </div>
+      <div class="card" style="--accent:#534AB7">
+        <div class="card-title">Principais cidades</div>
+        <div id="cityBars"></div>
+      </div>
+      <div class="card" style="--accent:#B87514">
+        <div class="card-title">Simples Nacional</div>
+        <div class="chart-wrap"><canvas id="chartSimples" role="img" aria-label="Simples Nacional"></canvas></div>
+        <div class="legend" id="legendSimples"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="--accent:#1A3A6B">
+        <div class="card-title">CND Federal</div>
+        <div class="chart-wrap"><canvas id="chartFed" role="img" aria-label="CND Federal"></canvas></div>
+        <div class="legend" id="legendFed"></div>
+      </div>
+      <div class="card" style="--accent:#1A4A8A">
+        <div class="card-title">CND Estadual</div>
+        <div class="chart-wrap"><canvas id="chartEst" role="img" aria-label="CND Estadual"></canvas></div>
+        <div class="legend" id="legendEst"></div>
+      </div>
+    </div>
+
+    <div class="card" style="--accent:#C0392B; margin-bottom:1.25rem;">
+      <div class="card-title">Atenção – pendências identificadas</div>
+      <div class="alert-list" id="alertList"></div>
+    </div>
+
+    <div class="card" style="--accent:#1E4D8C">
+      <div class="card-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <span>Lista de fornecedores</span>
+        <button class="btn btn-green" onclick="loadData()">↻ Atualizar</button>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Buscar fornecedor, cidade, CNPJ..." oninput="filterTable()">
+        <select id="filterFed" onchange="filterTable()">
+          <option value="">CND Federal – todos</option>
+          <option value="Irregular">Irregular</option>
+          <option value="Regular">Regular</option>
+          <option value="Positiva">Positiva c/ efeito neg.</option>
+          <option value="">Sem informação</option>
+        </select>
+        <select id="filterEst" onchange="filterTable()">
+          <option value="">CND Estadual – todos</option>
+          <option value="Irregular">Irregular</option>
+          <option value="Regular">Regular</option>
+        </select>
+        <select id="filterSimples" onchange="filterTable()">
+          <option value="">Simples – todos</option>
+          <option value="Sim">Sim</option>
+          <option value="Não">Não</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th><th>Fornecedor</th><th>CNPJ/CPF</th><th>UF</th><th>Cidade</th>
+              <th>CND Federal</th><th>CND Estadual</th><th>Simples</th><th>Obs.</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:var(--text-3);" id="tableMeta"></div>
+    </div>
+
+    <div class="footer">
+      Grupo Paraná · Comitê Operacional da Reforma Tributária &nbsp;|&nbsp;
+      Planilha privada · conexão via Google Apps Script
+      &nbsp;·&nbsp; <span id="footerTime"></span>
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+// ── Chave de armazenamento local para a URL do script
+const URL_KEY = 'gp_fornecedores_script_url';
+  localStorage.setItem(URL_KEY, 'https://script.google.com/macros/s/AKfycbz5lzrx59FGOkLKPOdTmEB3C9CpuVrR43-zuhH8dsk3h-rBSmylhm2NSqrzHx8eEM7A/exec');
+
+// ── Código do Apps Script (exibido no banner)
+const APPS_SCRIPT_CODE = `function doGet(e) {
+  try {
+    var ss     = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet  = ss.getSheets()[0];
+    var values = sheet.getDataRange().getValues();
+
+    var headerIdx = -1;
+    for (var i = 0; i < Math.min(values.length, 10); i++) {
+      var row = values[i].join('').toLowerCase();
+      if (row.indexOf('codigo') >= 0 || row.indexOf('código') >= 0 || row.indexOf('nome fornecedor') >= 0) {
+        headerIdx = i; break;
+      }
+    }
+    if (headerIdx < 0) return resp({ erro: 'Cabeçalho não encontrado' });
+
+    var headers = values[headerIdx].map(function(h){ return String(h).toLowerCase().trim(); });
+    function col(kws) {
+      for (var k=0; k<kws.length; k++) {
+        for (var j=0; j<headers.length; j++) {
+          if (headers[j].indexOf(kws[k]) >= 0) return j;
+        }
+      }
+      return -1;
+    }
+    var idx = {
+      cod:    col(['código','codigo','cod']),
+      nome:   col(['nome fornecedor','nome']),
+      cnpj:   col(['cnpj','cpf']),
+      uf:     col(['uf']),
+      cidade: col(['cidade']),
+      simples:col(['simples']),
+      fed:    col(['cnd federal','federal']),
+      est:    col(['cnd estadual','estadual']),
+      obs:    col(['observ'])
+    };
+
+    var rows = [];
+    for (var r = headerIdx + 1; r < values.length; r++) {
+      var cod  = String(values[r][idx.cod]  || '').trim();
+      var nome = String(values[r][idx.nome] || '').trim();
+      if (!cod || !nome) continue;
+      rows.push({
+        cod:    cod,
+        nome:   nome,
+        cnpj:   String(values[r][idx.cnpj]    || '').trim(),
+        uf:     String(values[r][idx.uf]      || '').trim().toUpperCase(),
+        cidade: String(values[r][idx.cidade]  || '').trim(),
+        simples:String(values[r][idx.simples] || '').trim(),
+        fed:    String(values[r][idx.fed]     || '').trim(),
+        est:    String(values[r][idx.est]     || '').trim(),
+        obs:    String(values[r][idx.obs]     || '').trim()
+      });
+    }
+    return resp({ ok: true, total: rows.length, rows: rows });
+  } catch(e) { return resp({ erro: e.message }); }
+}
+function resp(data) {
+  return ContentService.createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+document.getElementById('scriptCode').textContent = APPS_SCRIPT_CODE;
+
+// ── Salvar URL digitada pelo usuário
+function saveScriptUrl() {
+  const url = document.getElementById('scriptUrlInput').value.trim();
+  if (!url.startsWith('https://script.google.com')) {
+    alert('URL inválida. Deve começar com https://script.google.com/macros/s/...');
+    return;
+  }
+  localStorage.setItem(URL_KEY, url);
+  document.getElementById('setupBanner').style.display = 'none';
+  loadData();
+}
+
+// ── Normalizar
+function normFed(v) {
+  const s = (v||'').toLowerCase();
+  if (s.includes('irregular')) return 'Irregular';
+  if (s.includes('positiva') || s.includes('efeito')) return 'Positiva c/ efeito neg.';
+  if (s.includes('regular')) return 'Regular';
+  return '';
+}
+function normEst(v) {
+  const s = (v||'').toLowerCase();
+  if (s.includes('irregular')) return 'Irregular';
+  if (s.includes('regular')) return 'Regular';
+  return '';
+}
+function normSimples(v) {
+  const s = (v||'').toLowerCase().trim();
+  if (s === 'sim') return 'Sim';
+  if (s === 'não' || s === 'nao') return 'Não';
+  return 'Sem info';
+}
+
+// ── Badges
+function bFed(v) {
+  if (v==='Irregular')             return `<span class="badge badge-irr">Irregular</span>`;
+  if (v==='Positiva c/ efeito neg.') return `<span class="badge badge-pos">Positiva c/ efeito</span>`;
+  if (v==='Regular')               return `<span class="badge badge-ok">Regular</span>`;
+  return `<span class="badge badge-blank">Sem info</span>`;
+}
+function bEst(v) {
+  if (v==='Irregular') return `<span class="badge badge-irr">Irregular</span>`;
+  if (v==='Regular')   return `<span class="badge badge-ok">Regular</span>`;
+  return `<span class="badge badge-blank">Sem info</span>`;
+}
+function bSim(v) {
+  if (v==='Sim') return `<span class="badge badge-sim">Sim</span>`;
+  if (v==='Não') return `<span class="badge badge-blank">Não</span>`;
+  return `<span class="badge badge-blank">Sem info</span>`;
+}
+
+// ── Bars
+function renderBars(id, entries, maxN, colorFn) {
+  document.getElementById(id).innerHTML = entries.slice(0,7).map(([label,n]) => `
+    <div class="bar-row">
+      <div class="bar-label">${label}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(n/maxN*100)}%;background:${colorFn(label)};"></div></div>
+      <div class="bar-count">${n}</div>
+    </div>`).join('');
+}
+
+// ── Donut
+function makeDonut(id, labels, data, colors) {
+  const canvas = document.getElementById(id);
+  const ex = Chart.getChart(canvas);
+  if (ex) ex.destroy();
+  return new Chart(canvas, {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:'#fff', hoverOffset:6 }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ` ${ctx.label}: ${ctx.raw}` }}}}
+  });
+}
+function makeLegend(id, labels, data, colors) {
+  document.getElementById(id).innerHTML = labels.map((l,i) =>
+    `<div class="legend-item"><span class="legend-dot" style="background:${colors[i]}"></span>${l} &nbsp;${data[i]}</div>`
+  ).join('');
+}
+
+// ── Dados globais (para filtro)
+let allRows = [];
+
+function filterTable() {
+  const q    = document.getElementById('searchInput').value.toLowerCase();
+  const fFed = document.getElementById('filterFed').value;
+  const fEst = document.getElementById('filterEst').value;
+  const fSim = document.getElementById('filterSimples').value;
+
+  const filtered = allRows.filter(r => {
+    const text = [r.cod,r.nome,r.cnpj,r.uf,r.cidade,r.obs].join(' ').toLowerCase();
+    if (q && !text.includes(q)) return false;
+    if (fFed && !r.fed.includes(fFed)) return false;
+    if (fEst && !r.est.includes(fEst)) return false;
+    if (fSim && r.simples !== fSim) return false;
+    return true;
+  });
+
+  renderTable(filtered);
+  document.getElementById('tableMeta').textContent =
+    `Exibindo ${filtered.length} de ${allRows.length} fornecedores`;
+}
+
+function renderTable(rows) {
+  document.getElementById('tableBody').innerHTML = rows.length === 0
+    ? `<tr><td colspan="9" style="text-align:center;color:var(--text-3);padding:1.5rem;">Nenhum resultado encontrado</td></tr>`
+    : rows.map(r => `
+        <tr>
+          <td style="font-weight:600;color:var(--text);font-family:'DM Serif Display',serif;">${r.cod}</td>
+          <td style="font-size:11.5px;max-width:180px;">${r.nome}</td>
+          <td style="font-size:11px;color:var(--text-3);font-family:monospace;">${r.cnpj}</td>
+          <td>${r.uf}</td>
+          <td>${r.cidade}</td>
+          <td>${bFed(r.fed)}</td>
+          <td>${bEst(r.est)}</td>
+          <td>${bSim(r.simples)}</td>
+          <td style="font-size:11px;color:var(--text-3);max-width:140px;">${r.obs||'–'}</td>
+        </tr>`).join('');
+}
+
+// ── LOAD DATA
+async function loadData() {
+  const scriptUrl = localStorage.getItem(URL_KEY);
+
+  if (!scriptUrl) {
+    document.getElementById('setupBanner').style.display = 'block';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('statusText').textContent = 'Aguardando configuração';
+    document.getElementById('statusBadge').className = 'status-badge status-error';
+    return;
+  }
+
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('statusText').textContent = 'Carregando...';
+  document.getElementById('statusBadge').className = 'status-badge status-live';
+
+  let data;
+  try {
+    const res = await fetch(scriptUrl, { cache:'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    data = await res.json();
+    if (data.erro) throw new Error(data.erro);
+    if (!data.rows || data.rows.length === 0) throw new Error('Sem dados retornados');
+  } catch(err) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('statusText').textContent = '✗ Erro na conexão';
+    document.getElementById('statusBadge').className = 'status-badge status-error';
+    document.getElementById('setupBanner').style.display = 'block';
+    document.getElementById('scriptUrlInput').value = scriptUrl;
+    console.error(err);
+    return;
+  }
+
+  // Normalizar campos
+  allRows = data.rows.map(r => ({
+    ...r,
+    fed: normFed(r.fed),
+    est: normEst(r.est),
+    simples: normSimples(r.simples),
+  }));
+
+  renderDashboard(allRows);
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('setupBanner').style.display = 'none';
+  document.getElementById('statusText').textContent = '✓ Dados atualizados';
+  document.getElementById('statusBadge').className = 'status-badge status-live';
+  const now = new Date().toLocaleString('pt-BR');
+  document.getElementById('lastUpdate').textContent = 'Última atualização: ' + now;
+  document.getElementById('footerTime').textContent = 'Carregado em ' + now;
+}
+
+function renderDashboard(rows) {
+  const total = rows.length;
+
+  const fedC = { 'Regular':0,'Positiva c/ efeito neg.':0,'Irregular':0,'':0 };
+  rows.forEach(r => { fedC[r.fed] = (fedC[r.fed]||0)+1; });
+
+  const estC = { 'Regular':0,'Irregular':0,'':0 };
+  rows.forEach(r => { estC[r.est] = (estC[r.est]||0)+1; });
+
+  const simC = { 'Sim':0,'Não':0,'Sem info':0 };
+  rows.forEach(r => { simC[r.simples] = (simC[r.simples]||0)+1; });
+
+  const ufMap = {}; rows.forEach(r => { if(r.uf) ufMap[r.uf]=(ufMap[r.uf]||0)+1; });
+  const ufS = Object.entries(ufMap).sort((a,b)=>b[1]-a[1]);
+
+  const cityMap = {}; rows.forEach(r => { if(r.cidade) cityMap[r.cidade]=(cityMap[r.cidade]||0)+1; });
+  const cityS = Object.entries(cityMap).sort((a,b)=>b[1]-a[1]);
+
+  const fedOk = (fedC['Regular']||0)+(fedC['Positiva c/ efeito neg.']||0);
+  const estOk = fedC['Regular']||0;
+  const irr   = rows.filter(r => r.fed==='Irregular'||r.est==='Irregular').length;
+
+  document.getElementById('kpiTotal').textContent   = total;
+  document.getElementById('kpiFedOk').textContent   = total>0 ? Math.round(fedOk/total*100)+'%' : '–';
+  document.getElementById('kpiFedSub').textContent  = `${fedOk} de ${total} fornecedores`;
+  document.getElementById('kpiEstOk').textContent   = total>0 ? Math.round((estC['Regular']||0)/total*100)+'%' : '–';
+  document.getElementById('kpiEstSub').textContent  = `${estC['Regular']||0} de ${total}`;
+  document.getElementById('kpiIrr').textContent     = irr;
+  document.getElementById('kpiSimples').textContent = total>0 ? Math.round((simC['Sim']||0)/total*100)+'%' : '–';
+  document.getElementById('kpiSimplesSub').textContent = `${simC['Sim']||0} optantes`;
+
+  const ufColors = ['#1A4A8A','#3A6AAA','#5A8ACA','#7AAAEA','#9ACAEA','#BAEAFF','#90B8E8'];
+  renderBars('ufBars', ufS, ufS[0]?.[1]||1, (u) => ufColors[ufS.findIndex(x=>x[0]===u)]||'#90B8E8');
+  const ccols = ['#534AB7','#7F77DD','#AFA9EC','#CECBF6','#D3D1C7','#B4B2A9','#9A9890'];
+  renderBars('cityBars', cityS, cityS[0]?.[1]||1, (c) => ccols[cityS.findIndex(x=>x[0]===c)]||'#B4B2A9');
+
+  makeDonut('chartFed',
+    ['Regular','Positiva c/ efeito neg.','Irregular','Sem info'],
+    [fedC['Regular']||0,fedC['Positiva c/ efeito neg.']||0,fedC['Irregular']||0,fedC['']||0],
+    ['#1A3A6B','#4A90D9','#C0392B','#B4B2A9']);
+  makeLegend('legendFed',
+    ['Regular','Positiva c/ efeito neg.','Irregular','Sem info'],
+    [fedC['Regular']||0,fedC['Positiva c/ efeito neg.']||0,fedC['Irregular']||0,fedC['']||0],
+    ['#1A3A6B','#4A90D9','#C0392B','#B4B2A9']);
+
+  makeDonut('chartEst',
+    ['Regular','Irregular','Sem info'],
+    [estC['Regular']||0,estC['Irregular']||0,estC['']||0],
+    ['#1A4A8A','#C0392B','#B4B2A9']);
+  makeLegend('legendEst',
+    ['Regular','Irregular','Sem info'],
+    [estC['Regular']||0,estC['Irregular']||0,estC['']||0],
+    ['#1A4A8A','#C0392B','#B4B2A9']);
+
+  makeDonut('chartSimples',
+    ['Não','Sim','Sem info'],
+    [simC['Não']||0,simC['Sim']||0,simC['Sem info']||0],
+    ['#B87514','#EF9F27','#B4B2A9']);
+  makeLegend('legendSimples',
+    ['Não','Sim','Sem info'],
+    [simC['Não']||0,simC['Sim']||0,simC['Sem info']||0],
+    ['#B87514','#EF9F27','#B4B2A9']);
+
+  // Alertas dinâmicos
+  const alerts = [];
+  if (fedC['Irregular']>0)
+    alerts.push({cls:'alert-red',  icon:'⚠', txt:`<strong>${fedC['Irregular']} fornecedores com CND Federal Irregular</strong> — risco de retenção e responsabilidade solidária no IBS/CBS.`});
+  if (estC['Irregular']>0)
+    alerts.push({cls:'alert-amber',icon:'⚠', txt:`<strong>${estC['Irregular']} fornecedores com CND Estadual Irregular</strong> — impacta aproveitamento de créditos de ICMS e IBS na transição 2026–2033.`});
+  if ((fedC['']||0)>0)
+    alerts.push({cls:'alert-blue', icon:'ℹ', txt:`<strong>${fedC['']||0} registros sem CND</strong> — verifique se são pessoas físicas (CPF) ou entidades isentas. Classificar corretamente no cadastro.`});
+  if (alerts.length===0)
+    alerts.push({cls:'alert-green',icon:'✓', txt:`<strong>Nenhuma pendência crítica</strong> — todos os fornecedores com CND verificada estão regulares.`});
+  alerts.push({cls:'alert-green',icon:'✓', txt:`<strong>${simC['Sim']||0} optantes pelo Simples Nacional</strong> — monitorar escolha de recolhimento de IBS/CBS dentro ou fora do DAS (LC 214/2025).`});
+  document.getElementById('alertList').innerHTML = alerts.map(a =>
+    `<div class="alert ${a.cls}"><span class="alert-icon">${a.icon}</span><span>${a.txt}</span></div>`).join('');
+
+  // Tabela completa
+  renderTable(rows);
+  document.getElementById('tableMeta').textContent = `Exibindo ${rows.length} fornecedores`;
+}
+
+// ── Iniciar
+document.getElementById('loading').style.display = 'block';
+loadData();
+</script>
+</body>
+</html>
