@@ -34,6 +34,9 @@
   .status-error { background:rgba(255,100,80,.15); color:#FF9080; border:1px solid rgba(255,100,80,.25); }
   .status-dot   { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .last-update  { font-size:11px; color:rgba(255,255,255,.35); }
+  .auto-refresh-bar { font-size:11px; color:rgba(255,255,255,.35); display:flex; align-items:center; gap:8px; }
+  .auto-refresh-pause { cursor:pointer; color:rgba(255,255,255,.45); background:none; border:none; font-size:11px; font-family:'DM Sans',sans-serif; padding:0; text-decoration:underline; }
+  .auto-refresh-pause:hover { color:rgba(255,255,255,.7); }
 
   /* SETUP BANNER */
   .setup-banner {
@@ -167,6 +170,10 @@
       <span id="statusText">Conectando...</span>
     </div>
     <div class="last-update" id="lastUpdate"></div>
+    <div id="autoRefreshBar" class="auto-refresh-bar" style="display:none;">
+      <span id="nextRefreshText">–</span>
+      <button class="auto-refresh-pause" id="autoRefreshToggle" onclick="toggleAutoRefresh()">Pausar</button>
+    </div>
   </div>
 </header>
 
@@ -334,6 +341,44 @@
 <script>
 // ── Chave de armazenamento local para a URL do script
 const URL_KEY = 'gp_fornecedores_script_url';
+
+// ── Auto-atualização
+const AUTO_REFRESH_MS = 5 * 60 * 1000; // 5 minutos
+let autoRefreshEnabled = true;
+let autoRefreshTimer = null;
+let countdownTimer = null;
+let nextRefreshAt = 0;
+
+function startAutoRefresh() {
+  clearTimeout(autoRefreshTimer);
+  clearInterval(countdownTimer);
+  nextRefreshAt = Date.now() + AUTO_REFRESH_MS;
+  autoRefreshTimer = setTimeout(() => loadData(), AUTO_REFRESH_MS);
+  countdownTimer = setInterval(tickCountdown, 1000);
+  tickCountdown();
+  document.getElementById('autoRefreshBar').style.display = 'flex';
+  document.getElementById('autoRefreshToggle').textContent = 'Pausar';
+}
+
+function tickCountdown() {
+  const rem = nextRefreshAt - Date.now();
+  if (rem <= 0) { document.getElementById('nextRefreshText').textContent = 'Atualizando...'; return; }
+  const m = Math.floor(rem / 60000);
+  const s = Math.floor((rem % 60000) / 1000);
+  document.getElementById('nextRefreshText').textContent = `Próxima atualização: ${m}:${String(s).padStart(2, '0')}`;
+}
+
+function toggleAutoRefresh() {
+  autoRefreshEnabled = !autoRefreshEnabled;
+  if (autoRefreshEnabled) {
+    startAutoRefresh();
+  } else {
+    clearTimeout(autoRefreshTimer);
+    clearInterval(countdownTimer);
+    document.getElementById('nextRefreshText').textContent = 'Auto-atualização pausada';
+    document.getElementById('autoRefreshToggle').textContent = 'Retomar';
+  }
+}
   localStorage.setItem(URL_KEY, 'https://script.google.com/macros/s/AKfycbz5lzrx59FGOkLKPOdTmEB3C9CpuVrR43-zuhH8dsk3h-rBSmylhm2NSqrzHx8eEM7A/exec');
 
 // ── Código do Apps Script (exibido no banner)
@@ -571,6 +616,7 @@ async function loadData() {
   const now = new Date().toLocaleString('pt-BR');
   document.getElementById('lastUpdate').textContent = 'Última atualização: ' + now;
   document.getElementById('footerTime').textContent = 'Carregado em ' + now;
+  if (autoRefreshEnabled) startAutoRefresh();
 }
 
 function renderDashboard(rows) {
