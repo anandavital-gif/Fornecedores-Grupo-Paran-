@@ -1,4 +1,5 @@
 const URL_KEY = 'gp_fornecedores_script_url';
+const THEME_KEY = 'gp_dashboard_theme';
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
 const DEFAULT_PAGE_SIZE = 15;
 
@@ -93,6 +94,28 @@ function tickCountdown() {
   const m = Math.floor(rem / 60000);
   const s = Math.floor((rem % 60000) / 1000);
   document.getElementById('nextRefreshText').textContent = `Próxima atualização: ${m}:${String(s).padStart(2, '0')}`;
+}
+
+function setTheme(theme) {
+  const selectedTheme = theme === 'dark' ? 'dark' : 'light';
+  document.body.setAttribute('data-theme', selectedTheme);
+  localStorage.setItem(THEME_KEY, selectedTheme);
+  const themeToggle = document.getElementById('themeToggle');
+  if (themeToggle) {
+    const themeText = selectedTheme === 'dark' ? 'Escuro' : 'Claro';
+    themeToggle.setAttribute('aria-label', `Tema atual: ${themeText}. Clique para alternar.`);
+    themeToggle.setAttribute('title', `Tema atual: ${themeText}`);
+  }
+}
+
+function initTheme() {
+  const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+  setTheme(savedTheme);
+}
+
+function toggleTheme() {
+  const currentTheme = document.body.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  setTheme(currentTheme === 'dark' ? 'light' : 'dark');
 }
 
 function toggleAutoRefresh() {
@@ -502,7 +525,10 @@ window.setPageSize = setPageSize;
 window.goToPage = goToPage;
 window.exportFilteredCsv = exportFilteredCsv;
 window.exportFilteredPdf = exportFilteredPdf;
+window.setTheme = setTheme;
+window.toggleTheme = toggleTheme;
 
 document.getElementById('scriptCode').textContent = APPS_SCRIPT_CODE;
+initTheme();
 document.getElementById('loading').style.display = 'block';
 loadData();

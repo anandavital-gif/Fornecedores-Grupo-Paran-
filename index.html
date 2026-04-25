@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fornecedores – Grupo Paraná</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -13,12 +13,29 @@
 <body>
 
 <header class="header">
-  <div>
-    <div class="header-eyebrow">Grupo Paraná · Contabilidade</div>
-    <h1 class="header-title">Cadastro de <em>Fornecedores</em></h1>
-    <div class="header-meta">Levantamento – Comitê Operacional da Reforma Tributária &nbsp;·&nbsp; Planilha privada via Apps Script</div>
+  <div class="header-main">
+    <div class="header-eyebrow">Grupo Paraná · Contabilidade Corporativa</div>
+    <h1 class="header-title">Painel Executivo de <em>Fornecedores</em></h1>
+    <div class="header-meta">Monitoramento de regularidade fiscal e cadastro · Origem: planilha integrada via Apps Script</div>
   </div>
   <div class="header-right">
+    <div class="theme-switcher">
+      <span class="theme-label">Tema</span>
+      <button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema" title="Alternar tema">
+        <span class="theme-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 2.8V5.2M12 18.8V21.2M21.2 12H18.8M5.2 12H2.8M18.5 5.5L16.8 7.2M7.2 16.8L5.5 18.5M18.5 18.5L16.8 16.8M7.2 7.2L5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="theme-track"><span class="theme-thumb"></span></span>
+        <span class="theme-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M15.8 3.6a8.8 8.8 0 1 0 4.6 15.7A9.8 9.8 0 1 1 15.8 3.6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </button>
+    </div>
     <div id="statusBadge" class="status-badge status-live">
       <div class="status-dot"></div>
       <span id="statusText">Conectando...</span>
@@ -32,54 +49,55 @@
 </header>
 
 <main class="container">
+  <section class="setup-banner" id="setupBanner">
+    <h3>Configuração inicial da conexão (executar apenas uma vez)</h3>
 
-  <!-- BANNER DE CONFIGURAÇÃO -->
-  <div class="setup-banner" id="setupBanner">
-    <h3>⚙️ Configure a conexão automática — 3 passos (feito uma única vez)</h3>
+    <div class="setup-step-grid">
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <strong>Abra o editor de script da planilha</strong><br>
+          Na planilha do Google Sheets: <strong>Extensões → Apps Script</strong>
+        </div>
+      </div>
 
-    <div class="setup-step">
-      <div class="step-num">1</div>
-      <div class="step-body">
-        <strong>Abra o editor de script da planilha</strong><br>
-        Na planilha do Google Sheets → menu <strong>Extensões → Apps Script</strong>
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <strong>Cole o código abaixo e salve (Ctrl+S)</strong>
+          <code id="scriptCode"></code>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <strong>Implante como aplicativo da Web</strong><br>
+          Em <strong>Implantar → Nova implantação → Aplicativo da Web</strong><br>
+          &bull; Executar como: <strong>Eu (sua conta)</strong><br>
+          &bull; Quem tem acesso: <strong>Qualquer pessoa</strong> (ou na organização)<br><br>
+          Cole a URL gerada:
+          <br><br>
+          <input id="scriptUrlInput" type="text" placeholder="Cole a URL do Apps Script e pressione Enter"
+            style="width:100%;padding:10px 12px;border:1px solid #bfd0ea;border-radius:10px;font-size:12px;background:#f8fbff;font-family:monospace;"
+            onkeydown="if(event.key==='Enter') saveScriptUrl()">
+          <button onclick="saveScriptUrl()" class="btn btn-green" style="margin-top:8px;">Salvar e conectar</button>
+        </div>
       </div>
     </div>
+  </section>
 
-    <div class="setup-step">
-      <div class="step-num">2</div>
-      <div class="step-body">
-        <strong>Cole o código abaixo, substitua tudo que estiver no editor e salve (Ctrl+S)</strong>
-        <code id="scriptCode"></code>
-      </div>
-    </div>
-
-    <div class="setup-step">
-      <div class="step-num">3</div>
-      <div class="step-body">
-        <strong>Implante como aplicativo da Web</strong><br>
-        Clique em <strong>Implantar → Nova implantação → Aplicativo da Web</strong><br>
-        &bull; Executar como: <strong>Eu (sua conta)</strong><br>
-        &bull; Quem tem acesso: <strong>Qualquer pessoa</strong> (ou "Qualquer pessoa na organização" se preferir restringir)<br><br>
-        Copie a URL gerada (parece com <code>https://script.google.com/macros/s/XXXXX/exec</code>) e cole abaixo:
-        <br><br>
-        <input id="scriptUrlInput" type="text" placeholder="Cole aqui a URL do Apps Script e pressione Enter"
-          style="width:100%;padding:8px 12px;border:1px solid #FFCC80;border-radius:8px;font-size:12px;background:#FFFDE7;font-family:monospace;"
-          onkeydown="if(event.key==='Enter') saveScriptUrl()">
-        <button onclick="saveScriptUrl()" class="btn btn-green" style="margin-top:8px;">Salvar e conectar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- LOADING -->
-  <div class="loading" id="loading">
+  <div class="loading panel-shell" id="loading">
     <div class="spinner"></div>
     Buscando dados da planilha...
   </div>
 
-  <!-- PAINEL -->
-  <div id="dashboard" style="display:none;">
-
-    <div class="kpi-strip">
+  <div id="dashboard" class="dashboard-shell" style="display:none;">
+    <section class="section-headline">
+      <h2>Visão Geral</h2>
+      <p>Indicadores críticos para acompanhamento diário da base de fornecedores.</p>
+    </section>
+    <section class="kpi-strip">
       <div class="kpi" style="--accent:#1A3A6B">
         <div class="kpi-label">Total fornecedores</div>
         <div class="kpi-value" id="kpiTotal">–</div>
@@ -105,9 +123,13 @@
         <div class="kpi-value" id="kpiSimples">–</div>
         <div class="kpi-sub" id="kpiSimplesSub">–</div>
       </div>
-    </div>
+    </section>
 
-    <div class="grid-3">
+    <section class="section-headline">
+      <h2>Análises e Distribuição</h2>
+      <p>Comportamento por localização e enquadramento tributário.</p>
+    </section>
+    <section class="grid-3">
       <div class="card" style="--accent:#1A4A8A">
         <div class="card-title">Fornecedores por UF</div>
         <div id="ufBars"></div>
@@ -121,9 +143,9 @@
         <div class="chart-wrap"><canvas id="chartSimples" role="img" aria-label="Simples Nacional"></canvas></div>
         <div class="legend" id="legendSimples"></div>
       </div>
-    </div>
+    </section>
 
-    <div class="grid-2">
+    <section class="grid-2">
       <div class="card" style="--accent:#1A3A6B">
         <div class="card-title">CND Federal</div>
         <div class="chart-wrap"><canvas id="chartFed" role="img" aria-label="CND Federal"></canvas></div>
@@ -134,14 +156,22 @@
         <div class="chart-wrap"><canvas id="chartEst" role="img" aria-label="CND Estadual"></canvas></div>
         <div class="legend" id="legendEst"></div>
       </div>
-    </div>
+    </section>
 
-    <div class="card" style="--accent:#C0392B; margin-bottom:1.25rem;">
+    <section class="section-headline">
+      <h2>Riscos e Pendências</h2>
+      <p>Pontos de atenção para priorização operacional.</p>
+    </section>
+    <section class="card card-critical" style="--accent:#C0392B; margin-bottom:1.25rem;">
       <div class="card-title">Atenção – pendências identificadas</div>
       <div class="alert-list" id="alertList"></div>
-    </div>
+    </section>
 
-    <div class="card" style="--accent:#1E4D8C">
+    <section class="section-headline">
+      <h2>Base de Fornecedores</h2>
+      <p>Consulta detalhada com busca, filtros, paginação e exportação.</p>
+    </section>
+    <section class="card" style="--accent:#1E4D8C">
       <div class="card-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
         <span>Lista de fornecedores</span>
         <button class="btn btn-green" onclick="loadData()">↻ Atualizar</button>
@@ -209,16 +239,14 @@
         </div>
         <div class="pagination-info" id="paginationInfo">Página 1 de 1</div>
       </div>
-    </div>
+    </section>
 
-    <div class="footer">
+    <footer class="footer">
       Grupo Paraná · Comitê Operacional da Reforma Tributária &nbsp;|&nbsp;
       Planilha privada · conexão via Google Apps Script
       &nbsp;·&nbsp; <span id="footerTime"></span>
-    </div>
-
+    </footer>
   </div>
-
 </main>
 
 <script src="./app.js"></script>
